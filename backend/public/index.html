@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>IoT Threat Detector (Demo)</title>
+    <style>
+      body { font-family: Arial, Helvetica, sans-serif; margin: 16px; }
+      #log { white-space: pre-wrap; background: #0b1020; color: #cfe3ff; padding: 12px; border-radius: 8px; height: 60vh; overflow: auto; }
+      .row { margin: 4px 0; }
+      .threat { color: #ff7a7a; }
+      .telemetry { color: #9cc3ff; }
+    </style>
+  </head>
+  <body>
+    <h2>IoT Threat Detector (Demo)</h2>
+    <div>Waiting for alerts...</div>
+    <div id="log"></div>
+
+    <script>
+      const logEl = document.getElementById("log");
+      function logLine(text) {
+        const div = document.createElement("div");
+        div.className = "row";
+        div.textContent = text;
+        logEl.appendChild(div);
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+
+      const ws = new WebSocket(`ws://${location.host}`);
+      ws.onmessage = (ev) => {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === "history") {
+          logEl.innerHTML = "";
+          msg.alerts.forEach((a) => {
+            logLine(`[history] ${a.deviceId} ${a.timestamp} score=${a.score ?? ""} threshold=${a.threshold ?? ""}`);
+          });
+          return;
+        }
+        if (msg.type === "alert") {
+          const a = msg.alert;
+          const cls = a.type === "threat" ? "threat" : "telemetry";
+          const div = document.createElement("div");
+          div.className = `row ${cls}`;
+          div.textContent = `[ALERT] ${a.deviceId} ${a.timestamp} score=${a.score.toFixed(4)} threshold=${a.threshold.toFixed(4)} vector=[${a.featureVector.map((n) => n.toFixed(2)).join(", ")}]`;
+          logEl.appendChild(div);
+          logEl.scrollTop = logEl.scrollHeight;
+        }
+      };
+      ws.onerror = () => logLine("WebSocket error");
+      ws.onclose = () => logLine("WebSocket closed");
+    </script>
+  </body>
+</html>
+
